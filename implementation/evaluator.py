@@ -180,6 +180,13 @@ class Evaluator:
         # RZ: 'program' is the template code + new_function
         new_function, program = _sample_to_program(
             sample, version_generated, self._template, self._function_to_evolve)
+        new_function.island_id = island_id
+        new_function.version_generated = version_generated
+        new_function.prompt = kwargs.get('prompt')
+        new_function.raw_llm_output = kwargs.get('raw_llm_output')
+        new_function.parsed_body = kwargs.get('parsed_body', sample)
+        new_function.final_program = program
+        new_function.error = None
         scores_per_test = {}
 
         time_reset = time.time()
@@ -221,4 +228,7 @@ class Evaluator:
                 new_function.score = None
                 new_function.sample_time = sample_time
                 new_function.evaluate_time = evaluate_time
+                new_function.scores_per_test = scores_per_test
+                new_function.success = False
+                new_function.error = 'No test cases completed successfully.'
                 profiler.register_function(new_function)

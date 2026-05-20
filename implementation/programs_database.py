@@ -128,7 +128,8 @@ class ProgramsDatabase:
         """Registers `program` in the specified island."""
         self._islands[island_id].register_program(program, scores_per_test)
         score = _reduce_score(scores_per_test)
-        if score > self._best_score_per_island[island_id]:
+        is_best_for_island = score > self._best_score_per_island[island_id]
+        if is_best_for_island:
             self._best_program_per_island[island_id] = program
             self._best_scores_per_test_per_island[island_id] = scores_per_test
             self._best_score_per_island[island_id] = score
@@ -144,6 +145,11 @@ class ProgramsDatabase:
             program.global_sample_nums = global_sample_nums
             program.sample_time = sample_time
             program.evaluate_time = evaluate_time
+            program.scores_per_test = scores_per_test
+            program.success = True
+            program.error = None
+            program.island_id = getattr(program, 'island_id', island_id)
+            program.is_best_for_island = is_best_for_island
             profiler.register_function(program)
 
     def register_program(

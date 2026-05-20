@@ -20,6 +20,7 @@ from abc import ABC, abstractmethod
 from typing import Collection, Sequence, Type
 import numpy as np
 import time
+import os
 
 from implementation import evaluator
 from implementation import programs_database
@@ -85,13 +86,15 @@ class Sampler:
         self._evaluators = evaluators
         self._llm = llm_class(samples_per_prompt)
         self._max_sample_nums = max_sample_nums
+        self._max_consecutive_errors = int(os.environ.get('FUNSEARCH_MAX_SAMPLER_ERRORS', '3'))
 
     def sample(self, **kwargs):
         """Continuously gets prompts, samples programs, sends them for analysis.
         """
+        consecutive_errors = 0
         while True:
             # stop the search process if hit global max sample nums
-            if self._max_sample_nums and self.__class__._global_samples_nums >= self._max_sample_nums:
+            if self._should_stop():
                 break
             try:
                 prompt = self._database.get_prompt()
@@ -99,7 +102,10 @@ class Sampler:
                 samples = self._llm.draw_samples(prompt.code)
                 sample_time = (time.time() - reset_time) / self._samples_per_prompt
                 # This loop can be executed in parallel on remote evaluator machines.
-                for sample in samples:
+                raw_samples = getattr(self._llm, 'last_raw_samples', [None] * len(samples))
+                for index, sample in enumerate(samples):
+                    if self._should_stop():
+                        break
                     self._global_sample_nums_plus_one()  # RZ: add _global_sample_nums
                     cur_global_sample_nums = self._get_global_sample_nums()
                     chosen_evaluator: evaluator.Evaluator = np.random.choice(self._evaluators)
@@ -109,10 +115,26 @@ class Sampler:
                         prompt.version_generated,
                         **kwargs,
                         global_sample_nums=cur_global_sample_nums,
-                        sample_time=sample_time
+                        sample_time=sample_time,
+                        prompt=prompt.code,
+                        raw_llm_output=raw_samples[index] if index < len(raw_samples) else None,
+                        parsed_body=sample,
                     )
-            except:
-                continue
+                consecutive_errors = 0
+            except Exception as exc:
+                consecutive_errors += 1
+                if consecutive_errors >= self._max_consecutive_errors:
+                    raise RuntimeError(
+                        f'Sampler failed {consecutive_errors} consecutive times. '
+                        f'Last error: {type(exc).__name__}: {exc}'
+                    ) from exc
+                print(
+                    f'Sampler error {consecutive_errors}/{self._max_consecutive_errors}: '
+                    f'{type(exc).__name__}: {exc}'
+                )
+
+    def _should_stop(self) -> bool:
+        return bool(self._max_sample_nums and self.__class__._global_samples_nums >= self._max_sample_nums)
 
     def _get_global_sample_nums(self) -> int:
         return self.__class__._global_samples_nums

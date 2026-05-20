@@ -73,7 +73,7 @@ def main(
     if log_dir is None:
         profiler = None
     else:
-        profiler = profile.Profiler(log_dir)
+        profiler = profile.Profiler(log_dir, run_metadata=kwargs.get('run_metadata'))
 
     evaluators = []
     for _ in range(config.num_evaluators):

@@ -1,5 +1,9 @@
 import json
 import multiprocessing
+import os
+import platform
+import sys
+from datetime import datetime
 from typing import Collection, Any
 
 import requests
@@ -9,6 +13,7 @@ from implementation import sampler
 from implementation import evaluator_accelerate
 from implementation import evaluator
 from implementation import code_manipulation
+from implementation import llm_backend
 import bin_packing_utils
 
 
@@ -71,7 +76,9 @@ class LocalLLM(sampler.LLM):
     def draw_samples(self, prompt: str) -> Collection[str]:
         """Returns multiple predicted continuations of `prompt`.
         """
-        while True:
+        max_retries = int(os.environ.get('FUNSEARCH_LLM_MAX_RETRIES', '3'))
+        last_error = None
+        for attempt in range(1, max_retries + 1):
             try:
                 all_samples = []
                 if self._batch_inference:
@@ -85,11 +92,16 @@ class LocalLLM(sampler.LLM):
 
                 # trim samples
                 if self._trim:
+                    self.last_raw_samples = list(all_samples)
                     all_samples = [_trim_preface_of_body(sample) for sample in all_samples]
+                else:
+                    self.last_raw_samples = list(all_samples)
 
                 return all_samples
-            except:
-                continue
+            except Exception as exc:
+                last_error = exc
+                print(f'LocalLLM request failed {attempt}/{max_retries}: {type(exc).__name__}: {exc}')
+        raise RuntimeError(f'LocalLLM failed after {max_retries} retries: {last_error}') from last_error
 
     def _do_request(self, content: str) -> str:
         content = content.strip('\n').strip()
@@ -108,10 +120,54 @@ class LocalLLM(sampler.LLM):
             }
         }
         headers = {'Content-Type': 'application/json'}
-        response = requests.post(self._url, data=json.dumps(data), headers=headers)
-        if response.status_code == 200:
-            response = response.json()["content"]
-            return response if self._batch_inference else response[0]
+        timeout_seconds = float(os.environ.get('FUNSEARCH_LLM_REQUEST_TIMEOUT', '30'))
+        response = requests.post(self._url, data=json.dumps(data), headers=headers, timeout=timeout_seconds)
+        if response.status_code != 200:
+            raise RuntimeError(f'LLM server returned HTTP {response.status_code}: {response.text[:500]}')
+        response = response.json()["content"]
+        return response if self._batch_inference else response[0]
+
+
+class DummyLLM(sampler.LLM):
+    """Deterministic local backend for smoke tests.
+
+    Returns valid Python bodies for the bin-packing `priority` function without
+    contacting any external service.
+    """
+
+    _CANDIDATES = (
+        '    priorities = -bins\n'
+        '    return priorities\n',
+        '    priorities = bins - item\n'
+        '    return priorities\n',
+    )
+
+    def draw_samples(self, prompt: str) -> Collection[str]:
+        del prompt
+        samples = [
+            self._CANDIDATES[i % len(self._CANDIDATES)]
+            for i in range(self._samples_per_prompt)
+        ]
+        self.last_raw_samples = list(samples)
+        return samples
+
+
+class OpenAICompatibleLLM(sampler.LLM):
+    """OpenAI-compatible backend for vLLM or similar HTTP servers."""
+
+    def __init__(self, samples_per_prompt: int) -> None:
+        super().__init__(samples_per_prompt)
+        self._client = llm_backend.OpenAICompatibleClient()
+
+    def draw_samples(self, prompt: str) -> Collection[str]:
+        samples = []
+        raw_samples = []
+        for _ in range(self._samples_per_prompt):
+            raw = self._client.complete(prompt)
+            raw_samples.append(raw)
+            samples.append(llm_backend.clean_candidate_output(raw))
+        self.last_raw_samples = raw_samples
+        return samples
 
 
 class Sandbox(evaluator.Sandbox):
@@ -122,7 +178,7 @@ class Sandbox(evaluator.Sandbox):
     2) stops the execution of the code in time (avoid endless loop).
     """
 
-    def __init__(self, verbose=False, numba_accelerate=True):
+    def __init__(self, verbose=False, numba_accelerate=None):
         """
         Args:
             verbose         : Print evaluate information.
@@ -130,6 +186,8 @@ class Sandbox(evaluator.Sandbox):
                               support numba acceleration, such as np.piecewise().
         """
         self._verbose = verbose
+        if numba_accelerate is None:
+            numba_accelerate = os.environ.get('FUNSEARCH_NUMBA_ACCELERATE', '0') == '1'
         self._numba_accelerate = numba_accelerate
 
     def run(
@@ -281,17 +339,120 @@ def priority(item: float, bins: np.ndarray) -> np.ndarray:
 
 # It should be noted that the if __name__ == '__main__' is required.
 # Because the inner code uses multiprocess evaluation.
-if __name__ == '__main__':
-    class_config = config.ClassConfig(llm_class=LocalLLM, sandbox_class=Sandbox)
-    config = config.Config(samples_per_prompt=4, evaluate_timeout_seconds=30)
+def _tiny_bin_packing_dataset() -> dict:
+    return {
+        'tiny': {
+            'case_0': {'capacity': 10, 'num_items': 3, 'items': [5, 4, 6]},
+            'case_1': {'capacity': 10, 'num_items': 4, 'items': [2, 8, 5, 5]},
+        }
+    }
 
-    bin_packing_or3 = {'OR3': bin_packing_utils.datasets['OR3']}
-    global_max_sample_num = 10  # if it is set to None, funsearch will execute an endless loop
+
+def _select_llm_class() -> type[sampler.LLM]:
+    backend = os.environ.get('FUNSEARCH_LLM_BACKEND', 'local').lower()
+    if backend == 'dummy':
+        return DummyLLM
+    if backend in {'vllm', 'openai'}:
+        return OpenAICompatibleLLM
+    if backend == 'local':
+        return LocalLLM
+    raise ValueError(
+        f'Unsupported FUNSEARCH_LLM_BACKEND={backend!r}. '
+        'Supported values for this script are: dummy, local, vllm, openai.'
+    )
+
+
+def _select_inputs() -> dict:
+    experiment = os.environ.get('FUNSEARCH_EXPERIMENT', '').lower()
+    dataset = os.environ.get('FUNSEARCH_DATASET', '').lower()
+    if experiment == 'tiny' or dataset == 'tiny':
+        return _tiny_bin_packing_dataset()
+    return {'OR3': bin_packing_utils.datasets['OR3']}
+
+
+def _experiment_name() -> str:
+    return os.environ.get('FUNSEARCH_EXPERIMENT') or os.environ.get('FUNSEARCH_DATASET') or 'or3'
+
+
+def _run_dir(backend: str, experiment: str) -> str:
+    override = os.environ.get('FUNSEARCH_RUN_DIR')
+    if override:
+        return override
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    safe_backend = backend.replace('/', '_')
+    safe_experiment = experiment.replace('/', '_')
+    return os.path.join('runs', f'{timestamp}_{safe_backend}_{safe_experiment}')
+
+
+def _run_metadata(
+        backend: str,
+        experiment: str,
+        dataset: str,
+        max_samples: int,
+        samples_per_prompt: int,
+        evaluate_timeout_seconds: int,
+) -> dict:
+    return {
+        'timestamp': datetime.now().isoformat(),
+        'python_version': sys.version,
+        'python_executable': sys.executable,
+        'platform': platform.platform(),
+        'backend': backend,
+        'experiment': experiment,
+        'dataset': dataset,
+        'max_samples': max_samples,
+        'samples_per_prompt': samples_per_prompt,
+        'evaluate_timeout_seconds': evaluate_timeout_seconds,
+        'numba_accelerate': os.environ.get('FUNSEARCH_NUMBA_ACCELERATE', '0') == '1',
+        'llm_base_url': os.environ.get('FUNSEARCH_LLM_BASE_URL', llm_backend.DEFAULT_BASE_URL),
+        'llm_model': os.environ.get('FUNSEARCH_LLM_MODEL', llm_backend.DEFAULT_MODEL),
+        'llm_mode': os.environ.get('FUNSEARCH_LLM_MODE', 'chat'),
+        'llm_temperature': float(os.environ.get('FUNSEARCH_LLM_TEMPERATURE', '0.8')),
+        'llm_max_tokens': int(os.environ.get('FUNSEARCH_LLM_MAX_TOKENS', '512')),
+        'llm_timeout_seconds': float(os.environ.get('FUNSEARCH_LLM_TIMEOUT_SECONDS', '120')),
+        'llm_max_retries': int(os.environ.get('FUNSEARCH_LLM_MAX_RETRIES', '2')),
+        'llm_api_key_set': bool(os.environ.get('FUNSEARCH_LLM_API_KEY', llm_backend.DEFAULT_API_KEY)),
+        'command': ' '.join(sys.argv),
+    }
+
+
+def _write_run_config(run_dir: str, metadata: dict) -> None:
+    os.makedirs(run_dir, exist_ok=True)
+    path = os.path.join(run_dir, 'config.json')
+    with open(path, 'w', encoding='utf-8') as config_file:
+        json.dump(metadata, config_file, indent=2)
+
+
+if __name__ == '__main__':
+    backend = os.environ.get('FUNSEARCH_LLM_BACKEND', 'local').lower()
+    experiment = _experiment_name()
+    llm_class = _select_llm_class()
+    class_config = config.ClassConfig(llm_class=llm_class, sandbox_class=Sandbox)
+    default_samples_per_prompt = 1 if llm_class is DummyLLM else 4
+    samples_per_prompt = int(os.environ.get('FUNSEARCH_SAMPLES_PER_PROMPT', str(default_samples_per_prompt)))
+    evaluate_timeout_seconds = int(os.environ.get('FUNSEARCH_EVAL_TIMEOUT_SECONDS', '30'))
+    config = config.Config(samples_per_prompt=samples_per_prompt, evaluate_timeout_seconds=evaluate_timeout_seconds)
+
+    inputs = _select_inputs()
+    global_max_sample_num = int(os.environ.get('FUNSEARCH_MAX_SAMPLES', '10'))
+    dataset = 'tiny' if experiment == 'tiny' or os.environ.get('FUNSEARCH_DATASET', '').lower() == 'tiny' else 'OR3'
+    run_dir = _run_dir(backend, experiment)
+    metadata = _run_metadata(
+        backend=backend,
+        experiment=experiment,
+        dataset=dataset,
+        max_samples=global_max_sample_num,
+        samples_per_prompt=samples_per_prompt,
+        evaluate_timeout_seconds=evaluate_timeout_seconds,
+    )
+    _write_run_config(run_dir, metadata)
+    print(f'Run directory: {run_dir}')
     funsearch.main(
         specification=specification,
-        inputs=bin_packing_or3,
+        inputs=inputs,
         config=config,
         max_sample_nums=global_max_sample_num,
         class_config=class_config,
-        log_dir='logs/funsearch_local_llm',
+        log_dir=run_dir,
+        run_metadata=metadata,
     )
