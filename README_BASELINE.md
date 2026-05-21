@@ -143,3 +143,21 @@ This writes:
 ```text
 runs/<run_dir>/report.md
 ```
+## Train/Validation Discovery Check
+
+After a run completes, generate the standard report:
+
+```bash
+.venv/bin/python analyze_funsearch_run.py runs/<run_dir>
+
+
+---
+
+# End-to-end commands
+
+## 0. Confirm environment
+
+```bash
+cd /Users/mendeza/Documents/2026_research_projects/funsearch
+
+.venv/bin/python --version

@@ -1,0 +1,13 @@
+Hard benchmark 3x50 replicate result
+
+Batch directory:
+batch_runs/20260521_123119_hard_3x50
+
+Markdown:
+RESEARCH_RESULT_hard_3x50.md
+
+JSON:
+RESEARCH_RESULT_hard_3x50.json
+
+Key result:
+3/3 successful runs matched Best Fit on validation and beat First Fit.

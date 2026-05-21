@@ -1,3 +1,4 @@
+import bin_packing_datasets
 import json
 import multiprocessing
 import os
@@ -339,14 +340,6 @@ def priority(item: float, bins: np.ndarray) -> np.ndarray:
 
 # It should be noted that the if __name__ == '__main__' is required.
 # Because the inner code uses multiprocess evaluation.
-def _tiny_bin_packing_dataset() -> dict:
-    return {
-        'tiny': {
-            'case_0': {'capacity': 10, 'num_items': 3, 'items': [5, 4, 6]},
-            'case_1': {'capacity': 10, 'num_items': 4, 'items': [2, 8, 5, 5]},
-        }
-    }
-
 
 def _select_llm_class() -> type[sampler.LLM]:
     backend = os.environ.get('FUNSEARCH_LLM_BACKEND', 'local').lower()
@@ -363,15 +356,27 @@ def _select_llm_class() -> type[sampler.LLM]:
 
 
 def _select_inputs() -> dict:
-    experiment = os.environ.get('FUNSEARCH_EXPERIMENT', '').lower()
-    dataset = os.environ.get('FUNSEARCH_DATASET', '').lower()
-    if experiment == 'tiny' or dataset == 'tiny':
-        return _tiny_bin_packing_dataset()
-    return {'OR3': bin_packing_utils.datasets['OR3']}
+    experiment = os.environ.get('FUNSEARCH_EXPERIMENT', '').strip().lower()
+    dataset = os.environ.get('FUNSEARCH_DATASET', '').strip().lower()
+    selected = experiment or dataset or 'or3'
+
+    if selected in {'tiny', 'small', 'medium', 'hard'}:
+        return bin_packing_datasets.get_funsearch_inputs(selected)
+    if selected == 'or3':
+        return {'OR3': bin_packing_utils.datasets['OR3']}
+
+    raise ValueError(
+        f'Unsupported FUNSEARCH_EXPERIMENT/FUNSEARCH_DATASET={selected!r}. '
+        'Use tiny, small, medium, hard, or or3.'
+    )
 
 
 def _experiment_name() -> str:
-    return os.environ.get('FUNSEARCH_EXPERIMENT') or os.environ.get('FUNSEARCH_DATASET') or 'or3'
+    return (
+        os.environ.get('FUNSEARCH_EXPERIMENT')
+        or os.environ.get('FUNSEARCH_DATASET')
+        or 'or3'
+    ).strip().lower()
 
 
 def _run_dir(backend: str, experiment: str) -> str:
@@ -400,6 +405,7 @@ def _run_metadata(
         'backend': backend,
         'experiment': experiment,
         'dataset': dataset,
+        'dataset_source': 'bin_packing_datasets.py' if dataset in {'tiny', 'small', 'medium', 'hard'} else 'bin_packing_utils.OR3',
         'max_samples': max_samples,
         'samples_per_prompt': samples_per_prompt,
         'evaluate_timeout_seconds': evaluate_timeout_seconds,
@@ -435,7 +441,7 @@ if __name__ == '__main__':
 
     inputs = _select_inputs()
     global_max_sample_num = int(os.environ.get('FUNSEARCH_MAX_SAMPLES', '10'))
-    dataset = 'tiny' if experiment == 'tiny' or os.environ.get('FUNSEARCH_DATASET', '').lower() == 'tiny' else 'OR3'
+    dataset = experiment if experiment in {'tiny', 'small', 'medium', 'hard'} else 'or3'
     run_dir = _run_dir(backend, experiment)
     metadata = _run_metadata(
         backend=backend,
