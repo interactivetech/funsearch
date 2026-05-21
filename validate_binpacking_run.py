@@ -49,10 +49,13 @@ def online_binpack(
                 f"expected {bins[valid_bin_indices].shape}"
             )
 
-        if not np.all(np.isfinite(priorities)):
-            raise ValueError("priority function returned non-finite priorities")
+        if np.any(np.isnan(priorities)):
+            raise ValueError("priority function returned NaN priorities")
 
-        best_bin = valid_bin_indices[np.argmax(priorities)]
+        if np.all(np.isneginf(priorities)):
+            raise ValueError("priority function returned only -inf priorities")
+
+        best_bin = valid_bin_indices[np.nanargmax(priorities)]
         bins[best_bin] -= item
         packing[best_bin].append(item)
 
@@ -78,10 +81,10 @@ def evaluate_dataset(
 
 
 def get_datasets(experiment: str):
-    if experiment not in {"tiny", "small"}:
+    if experiment not in {"tiny", "small", "medium", "hard"}:
         raise ValueError(
             f"Unsupported validation experiment: {experiment!r}. "
-            "Use 'tiny' or 'small'."
+            "Use 'tiny', 'small', 'medium', or 'hard'."
         )
     train = bin_packing_datasets.get_train_dataset(experiment)
     validation = bin_packing_datasets.get_validation_dataset(experiment)
@@ -189,7 +192,7 @@ def main() -> None:
     parser.add_argument("run_dir", type=Path)
     parser.add_argument(
         "--experiment",
-        choices=("tiny", "small"),
+        choices=("tiny", "small", "medium", "hard"),
         default=None,
         help="Validation dataset family. Defaults to config.json experiment, or small.",
     )
@@ -203,7 +206,7 @@ def main() -> None:
         config = json.loads(config_path.read_text(encoding="utf-8"))
 
     experiment = args.experiment or config.get("experiment") or "small"
-    if experiment not in {"tiny", "small"}:
+    if experiment not in {"tiny", "small", "medium", "hard"}:
         experiment = "small"
 
     train, validation = get_datasets(experiment)

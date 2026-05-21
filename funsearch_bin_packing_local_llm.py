@@ -360,14 +360,14 @@ def _select_inputs() -> dict:
     dataset = os.environ.get('FUNSEARCH_DATASET', '').strip().lower()
     selected = experiment or dataset or 'or3'
 
-    if selected in {'tiny', 'small'}:
+    if selected in {'tiny', 'small', 'medium', 'hard'}:
         return bin_packing_datasets.get_funsearch_inputs(selected)
     if selected == 'or3':
         return {'OR3': bin_packing_utils.datasets['OR3']}
 
     raise ValueError(
         f'Unsupported FUNSEARCH_EXPERIMENT/FUNSEARCH_DATASET={selected!r}. '
-        'Use tiny, small, or or3.'
+        'Use tiny, small, medium, hard, or or3.'
     )
 
 
@@ -405,7 +405,7 @@ def _run_metadata(
         'backend': backend,
         'experiment': experiment,
         'dataset': dataset,
-        'dataset_source': 'bin_packing_datasets.py' if dataset in {'tiny', 'small'} else 'bin_packing_utils.OR3',
+        'dataset_source': 'bin_packing_datasets.py' if dataset in {'tiny', 'small', 'medium', 'hard'} else 'bin_packing_utils.OR3',
         'max_samples': max_samples,
         'samples_per_prompt': samples_per_prompt,
         'evaluate_timeout_seconds': evaluate_timeout_seconds,
@@ -441,7 +441,7 @@ if __name__ == '__main__':
 
     inputs = _select_inputs()
     global_max_sample_num = int(os.environ.get('FUNSEARCH_MAX_SAMPLES', '10'))
-    dataset = experiment if experiment in {'tiny', 'small'} else 'or3'
+    dataset = experiment if experiment in {'tiny', 'small', 'medium', 'hard'} else 'or3'
     run_dir = _run_dir(backend, experiment)
     metadata = _run_metadata(
         backend=backend,
