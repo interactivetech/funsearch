@@ -1,237 +1,254 @@
 # Heuristic Baseline Evaluation
 
-- Experiment: `hard`
+- Experiment: `or3`
 - Run directory: `None`
 - Random seed: `0`
 
 ## Summary
 
-| method | train score | validation score | train mean bins | validation mean bins |
+| method | or3 score | or3 mean bins | lower bound | excess % |
 | --- | ---: | ---: | ---: | ---: |
-| best_fit | -5.25 | -6.375 | 5.25 | 6.375 |
-| best_fit_inverse | -5.25 | -6.375 | 5.25 | 6.375 |
-| first_fit | -6.25 | -7.375 | 6.25 | 7.375 |
-| random_fit | -7.125 | -9.125 | 7.125 | 9.125 |
-| seed_log_ratio | -8.875 | -11.5 | 8.875 | 11.5 |
-| worst_fit | -8.875 | -11.5 | 8.875 | 11.5 |
+| deepmind_or3_threshold | -207.45 | 207.45 | 201.2 | 3.10636 |
+| best_fit | -212 | 212 | 201.2 | 5.36779 |
+| best_fit_inverse | -212 | 212 | 201.2 | 5.36779 |
+| first_fit | -212.75 | 212.75 | 201.2 | 5.74056 |
+| random_fit | -352.1 | 352.1 | 201.2 | 75 |
+| seed_log_ratio | -500 | 500 | 201.2 | 148.509 |
+| worst_fit | -500 | 500 | 201.2 | 148.509 |
 
 ## Interpretation
 
+- DeepMind OR3 threshold beats best_fit on or3: `True` (-207.45 vs -212)
 
 ## Per-case Results
 
 ### seed_log_ratio
 
-#### train
+#### or3
 
-- Score: -8.875
-- Mean used bins: 8.875
+- Score: -500
+- Mean used bins: 500
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 148.509%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 8 | -8 |
-| hard_train_1 | 8 | -8 |
-| hard_train_2 | 8 | -8 |
-| hard_train_3 | 9 | -9 |
-| hard_train_4 | 9 | -9 |
-| hard_train_5 | 9 | -9 |
-| hard_train_6 | 10 | -10 |
-| hard_train_7 | 10 | -10 |
-
-#### validation
-
-- Score: -11.5
-- Mean used bins: 11.5
-- Success: `True`
-
-| case | used bins | score |
-| --- | ---: | ---: |
-| hard_validation_0 | 10 | -10 |
-| hard_validation_1 | 11 | -11 |
-| hard_validation_2 | 11 | -11 |
-| hard_validation_3 | 11 | -11 |
-| hard_validation_4 | 12 | -12 |
-| hard_validation_5 | 12 | -12 |
-| hard_validation_6 | 12 | -12 |
-| hard_validation_7 | 13 | -13 |
+| u500_00 | 500 | -500 |
+| u500_01 | 500 | -500 |
+| u500_02 | 500 | -500 |
+| u500_03 | 500 | -500 |
+| u500_04 | 500 | -500 |
+| u500_05 | 500 | -500 |
+| u500_06 | 500 | -500 |
+| u500_07 | 500 | -500 |
+| u500_08 | 500 | -500 |
+| u500_09 | 500 | -500 |
+| u500_10 | 500 | -500 |
+| u500_11 | 500 | -500 |
+| u500_12 | 500 | -500 |
+| u500_13 | 500 | -500 |
+| u500_14 | 500 | -500 |
+| u500_15 | 500 | -500 |
+| u500_16 | 500 | -500 |
+| u500_17 | 500 | -500 |
+| u500_18 | 500 | -500 |
+| u500_19 | 500 | -500 |
 
 ### first_fit
 
-#### train
+#### or3
 
-- Score: -6.25
-- Mean used bins: 6.25
+- Score: -212.75
+- Mean used bins: 212.75
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 5.74056%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 5 | -5 |
-| hard_train_1 | 6 | -6 |
-| hard_train_2 | 5 | -5 |
-| hard_train_3 | 7 | -7 |
-| hard_train_4 | 6 | -6 |
-| hard_train_5 | 6 | -6 |
-| hard_train_6 | 8 | -8 |
-| hard_train_7 | 7 | -7 |
-
-#### validation
-
-- Score: -7.375
-- Mean used bins: 7.375
-- Success: `True`
-
-| case | used bins | score |
-| --- | ---: | ---: |
-| hard_validation_0 | 8 | -8 |
-| hard_validation_1 | 7 | -7 |
-| hard_validation_2 | 8 | -8 |
-| hard_validation_3 | 6 | -6 |
-| hard_validation_4 | 6 | -6 |
-| hard_validation_5 | 8 | -8 |
-| hard_validation_6 | 7 | -7 |
-| hard_validation_7 | 9 | -9 |
+| u500_00 | 211 | -211 |
+| u500_01 | 213 | -213 |
+| u500_02 | 212 | -212 |
+| u500_03 | 216 | -216 |
+| u500_04 | 219 | -219 |
+| u500_05 | 219 | -219 |
+| u500_06 | 220 | -220 |
+| u500_07 | 219 | -219 |
+| u500_08 | 207 | -207 |
+| u500_09 | 213 | -213 |
+| u500_10 | 210 | -210 |
+| u500_11 | 212 | -212 |
+| u500_12 | 210 | -210 |
+| u500_13 | 208 | -208 |
+| u500_14 | 215 | -215 |
+| u500_15 | 212 | -212 |
+| u500_16 | 212 | -212 |
+| u500_17 | 207 | -207 |
+| u500_18 | 212 | -212 |
+| u500_19 | 208 | -208 |
 
 ### best_fit
 
-#### train
+#### or3
 
-- Score: -5.25
-- Mean used bins: 5.25
+- Score: -212
+- Mean used bins: 212
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 5.36779%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 4 | -4 |
-| hard_train_1 | 5 | -5 |
-| hard_train_2 | 4 | -4 |
-| hard_train_3 | 6 | -6 |
-| hard_train_4 | 5 | -5 |
-| hard_train_5 | 5 | -5 |
-| hard_train_6 | 7 | -7 |
-| hard_train_7 | 6 | -6 |
-
-#### validation
-
-- Score: -6.375
-- Mean used bins: 6.375
-- Success: `True`
-
-| case | used bins | score |
-| --- | ---: | ---: |
-| hard_validation_0 | 7 | -7 |
-| hard_validation_1 | 6 | -6 |
-| hard_validation_2 | 7 | -7 |
-| hard_validation_3 | 5 | -5 |
-| hard_validation_4 | 5 | -5 |
-| hard_validation_5 | 7 | -7 |
-| hard_validation_6 | 6 | -6 |
-| hard_validation_7 | 8 | -8 |
+| u500_00 | 211 | -211 |
+| u500_01 | 212 | -212 |
+| u500_02 | 213 | -213 |
+| u500_03 | 215 | -215 |
+| u500_04 | 218 | -218 |
+| u500_05 | 218 | -218 |
+| u500_06 | 217 | -217 |
+| u500_07 | 216 | -216 |
+| u500_08 | 207 | -207 |
+| u500_09 | 212 | -212 |
+| u500_10 | 209 | -209 |
+| u500_11 | 212 | -212 |
+| u500_12 | 210 | -210 |
+| u500_13 | 207 | -207 |
+| u500_14 | 215 | -215 |
+| u500_15 | 211 | -211 |
+| u500_16 | 211 | -211 |
+| u500_17 | 207 | -207 |
+| u500_18 | 213 | -213 |
+| u500_19 | 206 | -206 |
 
 ### best_fit_inverse
 
-#### train
+#### or3
 
-- Score: -5.25
-- Mean used bins: 5.25
+- Score: -212
+- Mean used bins: 212
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 5.36779%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 4 | -4 |
-| hard_train_1 | 5 | -5 |
-| hard_train_2 | 4 | -4 |
-| hard_train_3 | 6 | -6 |
-| hard_train_4 | 5 | -5 |
-| hard_train_5 | 5 | -5 |
-| hard_train_6 | 7 | -7 |
-| hard_train_7 | 6 | -6 |
-
-#### validation
-
-- Score: -6.375
-- Mean used bins: 6.375
-- Success: `True`
-
-| case | used bins | score |
-| --- | ---: | ---: |
-| hard_validation_0 | 7 | -7 |
-| hard_validation_1 | 6 | -6 |
-| hard_validation_2 | 7 | -7 |
-| hard_validation_3 | 5 | -5 |
-| hard_validation_4 | 5 | -5 |
-| hard_validation_5 | 7 | -7 |
-| hard_validation_6 | 6 | -6 |
-| hard_validation_7 | 8 | -8 |
+| u500_00 | 211 | -211 |
+| u500_01 | 212 | -212 |
+| u500_02 | 213 | -213 |
+| u500_03 | 215 | -215 |
+| u500_04 | 218 | -218 |
+| u500_05 | 218 | -218 |
+| u500_06 | 217 | -217 |
+| u500_07 | 216 | -216 |
+| u500_08 | 207 | -207 |
+| u500_09 | 212 | -212 |
+| u500_10 | 209 | -209 |
+| u500_11 | 212 | -212 |
+| u500_12 | 210 | -210 |
+| u500_13 | 207 | -207 |
+| u500_14 | 215 | -215 |
+| u500_15 | 211 | -211 |
+| u500_16 | 211 | -211 |
+| u500_17 | 207 | -207 |
+| u500_18 | 213 | -213 |
+| u500_19 | 206 | -206 |
 
 ### worst_fit
 
-#### train
+#### or3
 
-- Score: -8.875
-- Mean used bins: 8.875
+- Score: -500
+- Mean used bins: 500
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 148.509%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 8 | -8 |
-| hard_train_1 | 8 | -8 |
-| hard_train_2 | 8 | -8 |
-| hard_train_3 | 9 | -9 |
-| hard_train_4 | 9 | -9 |
-| hard_train_5 | 9 | -9 |
-| hard_train_6 | 10 | -10 |
-| hard_train_7 | 10 | -10 |
-
-#### validation
-
-- Score: -11.5
-- Mean used bins: 11.5
-- Success: `True`
-
-| case | used bins | score |
-| --- | ---: | ---: |
-| hard_validation_0 | 10 | -10 |
-| hard_validation_1 | 11 | -11 |
-| hard_validation_2 | 11 | -11 |
-| hard_validation_3 | 11 | -11 |
-| hard_validation_4 | 12 | -12 |
-| hard_validation_5 | 12 | -12 |
-| hard_validation_6 | 12 | -12 |
-| hard_validation_7 | 13 | -13 |
+| u500_00 | 500 | -500 |
+| u500_01 | 500 | -500 |
+| u500_02 | 500 | -500 |
+| u500_03 | 500 | -500 |
+| u500_04 | 500 | -500 |
+| u500_05 | 500 | -500 |
+| u500_06 | 500 | -500 |
+| u500_07 | 500 | -500 |
+| u500_08 | 500 | -500 |
+| u500_09 | 500 | -500 |
+| u500_10 | 500 | -500 |
+| u500_11 | 500 | -500 |
+| u500_12 | 500 | -500 |
+| u500_13 | 500 | -500 |
+| u500_14 | 500 | -500 |
+| u500_15 | 500 | -500 |
+| u500_16 | 500 | -500 |
+| u500_17 | 500 | -500 |
+| u500_18 | 500 | -500 |
+| u500_19 | 500 | -500 |
 
 ### random_fit
 
-#### train
+#### or3
 
-- Score: -7.125
-- Mean used bins: 7.125
+- Score: -352.1
+- Mean used bins: 352.1
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 75%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_train_0 | 7 | -7 |
-| hard_train_1 | 7 | -7 |
-| hard_train_2 | 5 | -5 |
-| hard_train_3 | 8 | -8 |
-| hard_train_4 | 7 | -7 |
-| hard_train_5 | 7 | -7 |
-| hard_train_6 | 8 | -8 |
-| hard_train_7 | 8 | -8 |
+| u500_00 | 357 | -357 |
+| u500_01 | 350 | -350 |
+| u500_02 | 356 | -356 |
+| u500_03 | 359 | -359 |
+| u500_04 | 357 | -357 |
+| u500_05 | 355 | -355 |
+| u500_06 | 351 | -351 |
+| u500_07 | 345 | -345 |
+| u500_08 | 341 | -341 |
+| u500_09 | 352 | -352 |
+| u500_10 | 351 | -351 |
+| u500_11 | 353 | -353 |
+| u500_12 | 351 | -351 |
+| u500_13 | 356 | -356 |
+| u500_14 | 348 | -348 |
+| u500_15 | 349 | -349 |
+| u500_16 | 356 | -356 |
+| u500_17 | 348 | -348 |
+| u500_18 | 349 | -349 |
+| u500_19 | 358 | -358 |
 
-#### validation
+### deepmind_or3_threshold
 
-- Score: -9.125
-- Mean used bins: 9.125
+#### or3
+
+- Score: -207.45
+- Mean used bins: 207.45
 - Success: `True`
+- Lower bound: 201.2
+- Excess: 3.10636%
 
 | case | used bins | score |
 | --- | ---: | ---: |
-| hard_validation_0 | 9 | -9 |
-| hard_validation_1 | 10 | -10 |
-| hard_validation_2 | 8 | -8 |
-| hard_validation_3 | 7 | -7 |
-| hard_validation_4 | 9 | -9 |
-| hard_validation_5 | 8 | -8 |
-| hard_validation_6 | 11 | -11 |
-| hard_validation_7 | 11 | -11 |
+| u500_00 | 204 | -204 |
+| u500_01 | 208 | -208 |
+| u500_02 | 206 | -206 |
+| u500_03 | 212 | -212 |
+| u500_04 | 213 | -213 |
+| u500_05 | 213 | -213 |
+| u500_06 | 217 | -217 |
+| u500_07 | 212 | -212 |
+| u500_08 | 202 | -202 |
+| u500_09 | 207 | -207 |
+| u500_10 | 204 | -204 |
+| u500_11 | 207 | -207 |
+| u500_12 | 205 | -205 |
+| u500_13 | 201 | -201 |
+| u500_14 | 210 | -210 |
+| u500_15 | 208 | -208 |
+| u500_16 | 207 | -207 |
+| u500_17 | 203 | -203 |
+| u500_18 | 208 | -208 |
+| u500_19 | 202 | -202 |

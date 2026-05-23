@@ -4,6 +4,7 @@ from typing import Literal
 
 Instance = dict
 Dataset = dict[str, Instance]
+Experiment = Literal["tiny", "small", "medium", "hard", "or3"]
 
 
 def make_instance(capacity: float, items: tuple[float, ...]) -> Instance:
@@ -255,7 +256,13 @@ def hard_validation() -> Dataset:
     }
 
 
-def get_train_dataset(experiment: Literal["tiny", "small", "medium", "hard"]) -> Dataset:
+def or3_dataset() -> Dataset:
+    import bin_packing_utils
+
+    return bin_packing_utils.datasets["OR3"]
+
+
+def get_train_dataset(experiment: Experiment) -> Dataset:
     if experiment == "tiny":
         return tiny_train()
     if experiment == "small":
@@ -264,10 +271,12 @@ def get_train_dataset(experiment: Literal["tiny", "small", "medium", "hard"]) ->
         return medium_train()
     if experiment == "hard":
         return hard_train()
+    if experiment == "or3":
+        return or3_dataset()
     raise ValueError(f"Unsupported experiment: {experiment!r}")
 
 
-def get_validation_dataset(experiment: Literal["tiny", "small", "medium", "hard"]) -> Dataset:
+def get_validation_dataset(experiment: Experiment) -> Dataset:
     if experiment == "tiny":
         return tiny_validation()
     if experiment == "small":
@@ -276,10 +285,14 @@ def get_validation_dataset(experiment: Literal["tiny", "small", "medium", "hard"
         return medium_validation()
     if experiment == "hard":
         return hard_validation()
+    if experiment == "or3":
+        return or3_dataset()
     raise ValueError(f"Unsupported experiment: {experiment!r}")
 
 
-def get_funsearch_inputs(experiment: Literal["tiny", "small", "medium", "hard"]) -> dict[str, Dataset]:
+def get_funsearch_inputs(experiment: Experiment) -> dict[str, Dataset]:
+    if experiment == "or3":
+        return {"OR3": or3_dataset()}
     return {
         f"{experiment}_train": get_train_dataset(experiment),
     }

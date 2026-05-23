@@ -81,14 +81,16 @@ def evaluate_dataset(
 
 
 def get_datasets(experiment: str):
+    if experiment == "or3":
+        return {"or3": bin_packing_datasets.or3_dataset()}
     if experiment not in {"tiny", "small", "medium", "hard"}:
         raise ValueError(
             f"Unsupported validation experiment: {experiment!r}. "
-            "Use 'tiny', 'small', 'medium', or 'hard'."
+            "Use 'tiny', 'small', 'medium', 'hard', or 'or3'."
         )
     train = bin_packing_datasets.get_train_dataset(experiment)
     validation = bin_packing_datasets.get_validation_dataset(experiment)
-    return train, validation
+    return {"train": train, "validation": validation}
 
 
 def load_best_priority(run_dir: Path) -> Callable[[float, np.ndarray], np.ndarray]:
@@ -155,26 +157,44 @@ def append_validation_section(run_dir: Path, result: dict) -> None:
         lines.append(existing)
         lines.append("")
 
+    split_names = result.get("split_names", [])
     lines.extend([
         "## Train/Validation Comparison",
         "",
         f"- Validation experiment: `{result['experiment']}`",
         f"- Search/run seed score from `samples.jsonl`: {result.get('seed_search_score')}",
-        f"- Seed train score: {result.get('seed_train_score')}",
-        f"- Seed validation score: {result.get('seed_validation_score')}",
-        f"- Best generated train score: {result.get('best_train_score')}",
-        f"- Best generated validation score: {result.get('best_validation_score')}",
-        f"- Best generated beats seed on train: {result.get('beats_seed_on_train')}",
-        f"- Best generated beats seed on validation: {result.get('beats_seed_on_validation')}",
-        f"- Train generalization gap, best minus seed: {result.get('train_improvement')}",
-        f"- Validation generalization gap, best minus seed: {result.get('validation_improvement')}",
-        "",
-        "| split | seed score | best generated score | improvement |",
-        "| --- | ---: | ---: | ---: |",
-        f"| train | {result.get('seed_train_score')} | {result.get('best_train_score')} | {result.get('train_improvement')} |",
-        f"| validation | {result.get('seed_validation_score')} | {result.get('best_validation_score')} | {result.get('validation_improvement')} |",
-        "",
     ])
+
+    if split_names == ["or3"]:
+        lines.extend([
+            f"- Evaluation split: `or3`",
+            f"- Seed OR3 score: {result.get('seed_or3_score')}",
+            f"- Best generated OR3 score: {result.get('best_or3_score')}",
+            f"- Best generated beats seed on OR3: {result.get('beats_seed_on_or3')}",
+            f"- OR3 improvement, best minus seed: {result.get('or3_improvement')}",
+            "",
+            "| split | seed score | best generated score | improvement |",
+            "| --- | ---: | ---: | ---: |",
+            f"| or3 | {result.get('seed_or3_score')} | {result.get('best_or3_score')} | {result.get('or3_improvement')} |",
+            "",
+        ])
+    else:
+        lines.extend([
+            f"- Seed train score: {result.get('seed_train_score')}",
+            f"- Seed validation score: {result.get('seed_validation_score')}",
+            f"- Best generated train score: {result.get('best_train_score')}",
+            f"- Best generated validation score: {result.get('best_validation_score')}",
+            f"- Best generated beats seed on train: {result.get('beats_seed_on_train')}",
+            f"- Best generated beats seed on validation: {result.get('beats_seed_on_validation')}",
+            f"- Train generalization gap, best minus seed: {result.get('train_improvement')}",
+            f"- Validation generalization gap, best minus seed: {result.get('validation_improvement')}",
+            "",
+            "| split | seed score | best generated score | improvement |",
+            "| --- | ---: | ---: | ---: |",
+            f"| train | {result.get('seed_train_score')} | {result.get('best_train_score')} | {result.get('train_improvement')} |",
+            f"| validation | {result.get('seed_validation_score')} | {result.get('best_validation_score')} | {result.get('validation_improvement')} |",
+            "",
+        ])
 
     if result.get("best_error"):
         lines.extend([
@@ -192,7 +212,7 @@ def main() -> None:
     parser.add_argument("run_dir", type=Path)
     parser.add_argument(
         "--experiment",
-        choices=("tiny", "small", "medium", "hard"),
+        choices=("tiny", "small", "medium", "hard", "or3"),
         default=None,
         help="Validation dataset family. Defaults to config.json experiment, or small.",
     )
@@ -206,46 +226,52 @@ def main() -> None:
         config = json.loads(config_path.read_text(encoding="utf-8"))
 
     experiment = args.experiment or config.get("experiment") or "small"
-    if experiment not in {"tiny", "small", "medium", "hard"}:
+    if experiment not in {"tiny", "small", "medium", "hard", "or3"}:
         experiment = "small"
 
-    train, validation = get_datasets(experiment)
+    datasets = get_datasets(experiment)
 
     best_priority = load_best_priority(run_dir)
-
-    seed_train_score, seed_train_error = safe_eval(train, seed_priority)
-    seed_validation_score, seed_validation_error = safe_eval(validation, seed_priority)
-    best_train_score, best_train_error = safe_eval(train, best_priority)
-    best_validation_score, best_validation_error = safe_eval(validation, best_priority)
-
-    best_error = best_train_error or best_validation_error
-    seed_error = seed_train_error or seed_validation_error
 
     def improvement(best: float | None, seed: float | None) -> float | None:
         if best is None or seed is None:
             return None
         return best - seed
 
-    train_improvement = improvement(best_train_score, seed_train_score)
-    validation_improvement = improvement(best_validation_score, seed_validation_score)
-
     result = {
         "experiment": experiment,
         "run_dir": str(run_dir),
         "seed_search_score": load_seed_score_from_samples(run_dir),
-        "seed_train_score": seed_train_score,
-        "seed_validation_score": seed_validation_score,
-        "best_train_score": best_train_score,
-        "best_validation_score": best_validation_score,
-        "train_improvement": train_improvement,
-        "validation_improvement": validation_improvement,
-        "beats_seed_on_train": bool(train_improvement is not None and train_improvement > 0),
-        "beats_seed_on_validation": bool(validation_improvement is not None and validation_improvement > 0),
-        "seed_error": seed_error,
-        "best_error": best_error,
-        "train_cases": list(train.keys()),
-        "validation_cases": list(validation.keys()),
+        "split_names": list(datasets.keys()),
     }
+
+    for split_name, dataset in datasets.items():
+        seed_score, seed_error = safe_eval(dataset, seed_priority)
+        best_score, best_error = safe_eval(dataset, best_priority)
+        result[f"seed_{split_name}_score"] = seed_score
+        result[f"best_{split_name}_score"] = best_score
+        result[f"{split_name}_improvement"] = improvement(best_score, seed_score)
+        result[f"beats_seed_on_{split_name}"] = bool(
+            result[f"{split_name}_improvement"] is not None and result[f"{split_name}_improvement"] > 0
+        )
+        result[f"seed_{split_name}_error"] = seed_error
+        result[f"best_{split_name}_error"] = best_error
+        result[f"{split_name}_cases"] = list(dataset.keys())
+
+    if "train" in datasets:
+        result["seed_train_score"] = result.get("seed_train_score")
+        result["seed_validation_score"] = result.get("seed_validation_score")
+        result["best_train_score"] = result.get("best_train_score")
+        result["best_validation_score"] = result.get("best_validation_score")
+        result["train_improvement"] = result.get("train_improvement")
+        result["validation_improvement"] = result.get("validation_improvement")
+        result["beats_seed_on_train"] = result.get("beats_seed_on_train")
+        result["beats_seed_on_validation"] = result.get("beats_seed_on_validation")
+        result["seed_error"] = result.get("seed_train_error") or result.get("seed_validation_error")
+        result["best_error"] = result.get("best_train_error") or result.get("best_validation_error")
+    else:
+        result["seed_error"] = result.get("seed_or3_error")
+        result["best_error"] = result.get("best_or3_error")
 
     validation_path = run_dir / "validation.json"
     validation_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -253,10 +279,14 @@ def main() -> None:
 
     print(f"Wrote {validation_path}")
     print(f"Updated {run_dir / 'report.md'}")
-    print(f"Best generated beats seed on train: {result['beats_seed_on_train']}")
-    print(f"Best generated beats seed on validation: {result['beats_seed_on_validation']}")
-    print(f"Seed train/validation: {seed_train_score} / {seed_validation_score}")
-    print(f"Best train/validation: {best_train_score} / {best_validation_score}")
+    if "train" in datasets:
+        print(f"Best generated beats seed on train: {result['beats_seed_on_train']}")
+        print(f"Best generated beats seed on validation: {result['beats_seed_on_validation']}")
+        print(f"Seed train/validation: {result['seed_train_score']} / {result['seed_validation_score']}")
+        print(f"Best train/validation: {result['best_train_score']} / {result['best_validation_score']}")
+    else:
+        print(f"Best generated beats seed on or3: {result['beats_seed_on_or3']}")
+        print(f"Seed/best OR3 score: {result['seed_or3_score']} / {result['best_or3_score']}")
 
 
 if __name__ == "__main__":

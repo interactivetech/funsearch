@@ -14,6 +14,7 @@ import bin_packing_datasets
 
 PriorityFn = Callable[[float, np.ndarray], np.ndarray]
 Dataset = dict[str, dict]
+OR3_LOWER_BOUND = 201.2
 
 
 def seed_priority(item: float, bins: np.ndarray) -> np.ndarray:
@@ -43,6 +44,34 @@ def best_fit_inverse_priority(item: float, bins: np.ndarray) -> np.ndarray:
     valid = remaining >= 0
     priorities[valid] = 1.0 / (remaining[valid] + 1e-10)
     return priorities
+
+
+def deepmind_or3_threshold_priority(item: float, bins: np.ndarray) -> np.ndarray:
+    def score(bin_capacity: float, current_item: float) -> float:
+        remaining = bin_capacity - current_item
+        if remaining <= 2:
+            return 4.0
+        if remaining <= 3:
+            return 3.0
+        if remaining <= 5:
+            return 2.0
+        if remaining <= 7:
+            return 1.0
+        if remaining <= 9:
+            return 0.9
+        if remaining <= 12:
+            return 0.95
+        if remaining <= 15:
+            return 0.97
+        if remaining <= 18:
+            return 0.98
+        if remaining <= 20:
+            return 0.98
+        if remaining <= 21:
+            return 0.98
+        return 0.99
+
+    return np.array([score(bin_capacity, item) for bin_capacity in bins], dtype=float)
 
 
 def worst_fit_priority(item: float, bins: np.ndarray) -> np.ndarray:
@@ -122,11 +151,15 @@ def evaluate_dataset(dataset: Dataset, priority_fn: PriorityFn) -> dict:
         }
 
     mean_used_bins = float(np.mean(used_bins))
-    return {
+    result = {
         "score": -mean_used_bins,
         "mean_used_bins": mean_used_bins,
         "case_results": case_results,
     }
+    if set(dataset.keys()) == set(bin_packing_datasets.or3_dataset().keys()):
+        result["lower_bound"] = OR3_LOWER_BOUND
+        result["excess_percent"] = 100.0 * (mean_used_bins - OR3_LOWER_BOUND) / OR3_LOWER_BOUND
+    return result
 
 
 def load_best_priority(run_dir: Path) -> PriorityFn | None:
@@ -158,6 +191,8 @@ def load_best_priority(run_dir: Path) -> PriorityFn | None:
 
 
 def get_datasets(experiment: str) -> dict[str, Dataset]:
+    if experiment == "or3":
+        return {"or3": bin_packing_datasets.or3_dataset()}
     return {
         "train": bin_packing_datasets.get_train_dataset(experiment),
         "validation": bin_packing_datasets.get_validation_dataset(experiment),
@@ -179,6 +214,8 @@ def evaluate_methods(
         "worst_fit": worst_fit_priority,
         "random_fit": make_random_fit_priority(random_seed),
     }
+    if experiment == "or3":
+        methods["deepmind_or3_threshold"] = deepmind_or3_threshold_priority
 
     best_priority = load_best_priority(run_dir) if run_dir else None
     if best_priority is not None:
@@ -214,20 +251,23 @@ def _fmt(value) -> str:
     if value is None:
         return ""
     if isinstance(value, float):
-        return f"{value:.4g}"
+        return f"{value:.6g}"
     return str(value)
 
 
 def write_markdown_report(results: dict, output_path: Path) -> None:
     methods = results["methods"]
+    split_names = list(next(iter(methods.values())).keys()) if methods else []
 
     rows = []
     for method_name, method_result in methods.items():
-        train_score = method_result.get("train", {}).get("score")
-        val_score = method_result.get("validation", {}).get("score")
-        train_bins = method_result.get("train", {}).get("mean_used_bins")
-        val_bins = method_result.get("validation", {}).get("mean_used_bins")
-        rows.append((method_name, train_score, val_score, train_bins, val_bins))
+        primary_split = split_names[0] if split_names else "train"
+        secondary_split = split_names[1] if len(split_names) > 1 else None
+        primary_score = method_result.get(primary_split, {}).get("score")
+        secondary_score = method_result.get(secondary_split, {}).get("score") if secondary_split else None
+        primary_bins = method_result.get(primary_split, {}).get("mean_used_bins")
+        secondary_bins = method_result.get(secondary_split, {}).get("mean_used_bins") if secondary_split else None
+        rows.append((method_name, primary_score, secondary_score, primary_bins, secondary_bins))
 
     rows.sort(
         key=lambda row: (
@@ -237,9 +277,21 @@ def write_markdown_report(results: dict, output_path: Path) -> None:
         reverse=True,
     )
 
-    seed_val = methods.get("seed_log_ratio", {}).get("validation", {}).get("score")
-    best_fit_val = methods.get("best_fit", {}).get("validation", {}).get("score")
-    funsearch_val = methods.get("funsearch_best", {}).get("validation", {}).get("score")
+    primary_split = split_names[0] if split_names else "train"
+    comparison_split = "validation" if "validation" in split_names else primary_split
+    seed_val = methods.get("seed_log_ratio", {}).get(comparison_split, {}).get("score")
+    best_fit_val = methods.get("best_fit", {}).get(comparison_split, {}).get("score")
+    funsearch_val = methods.get("funsearch_best", {}).get(comparison_split, {}).get("score")
+
+    if len(split_names) > 1:
+        summary_header = (
+            f"| method | {split_names[0]} score | {split_names[1]} score | "
+            f"{split_names[0]} mean bins | {split_names[1]} mean bins |"
+        )
+        summary_rule = "| --- | ---: | ---: | ---: | ---: |"
+    else:
+        summary_header = f"| method | {primary_split} score | {primary_split} mean bins | lower bound | excess % |"
+        summary_rule = "| --- | ---: | ---: | ---: | ---: |"
 
     lines = [
         "# Heuristic Baseline Evaluation",
@@ -250,15 +302,22 @@ def write_markdown_report(results: dict, output_path: Path) -> None:
         "",
         "## Summary",
         "",
-        "| method | train score | validation score | train mean bins | validation mean bins |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        summary_header,
+        summary_rule,
     ]
 
-    for method_name, train_score, val_score, train_bins, val_bins in rows:
-        lines.append(
-            f"| {method_name} | {_fmt(train_score)} | {_fmt(val_score)} | "
-            f"{_fmt(train_bins)} | {_fmt(val_bins)} |"
-        )
+    for method_name, primary_score, secondary_score, primary_bins, secondary_bins in rows:
+        if len(split_names) > 1:
+            lines.append(
+                f"| {method_name} | {_fmt(primary_score)} | {_fmt(secondary_score)} | "
+                f"{_fmt(primary_bins)} | {_fmt(secondary_bins)} |"
+            )
+        else:
+            split = methods[method_name].get(primary_split, {})
+            lines.append(
+                f"| {method_name} | {_fmt(primary_score)} | {_fmt(primary_bins)} | "
+                f"{_fmt(split.get('lower_bound'))} | {_fmt(split.get('excess_percent'))} |"
+            )
 
     lines.extend([
         "",
@@ -268,15 +327,23 @@ def write_markdown_report(results: dict, output_path: Path) -> None:
 
     if isinstance(funsearch_val, (int, float)) and isinstance(seed_val, (int, float)):
         lines.append(
-            f"- FunSearch best beats seed on validation: `{funsearch_val > seed_val}` "
-            f"({funsearch_val:.4g} vs {seed_val:.4g})"
+            f"- FunSearch best beats seed on {comparison_split}: `{funsearch_val > seed_val}` "
+            f"({funsearch_val:.6g} vs {seed_val:.6g})"
         )
 
     if isinstance(funsearch_val, (int, float)) and isinstance(best_fit_val, (int, float)):
         lines.append(
-            f"- FunSearch best matches or beats hand-coded best_fit on validation: "
-            f"`{funsearch_val >= best_fit_val}` ({funsearch_val:.4g} vs {best_fit_val:.4g})"
+            f"- FunSearch best matches or beats hand-coded best_fit on {comparison_split}: "
+            f"`{funsearch_val >= best_fit_val}` ({funsearch_val:.6g} vs {best_fit_val:.6g})"
         )
+
+    if "deepmind_or3_threshold" in methods:
+        deepmind_score = methods["deepmind_or3_threshold"].get(primary_split, {}).get("score")
+        if isinstance(deepmind_score, (int, float)) and isinstance(best_fit_val, (int, float)):
+            lines.append(
+                f"- DeepMind OR3 threshold beats best_fit on {primary_split}: "
+                f"`{deepmind_score > best_fit_val}` ({deepmind_score:.6g} vs {best_fit_val:.6g})"
+            )
 
     lines.extend([
         "",
@@ -289,7 +356,7 @@ def write_markdown_report(results: dict, output_path: Path) -> None:
             f"### {method_name}",
             "",
         ])
-        for split_name in ("train", "validation"):
+        for split_name in split_names:
             split = method_result.get(split_name, {})
             lines.extend([
                 f"#### {split_name}",
@@ -298,6 +365,10 @@ def write_markdown_report(results: dict, output_path: Path) -> None:
                 f"- Mean used bins: {_fmt(split.get('mean_used_bins'))}",
                 f"- Success: `{split.get('success')}`",
             ])
+            if split.get("lower_bound") is not None:
+                lines.append(f"- Lower bound: {_fmt(split.get('lower_bound'))}")
+            if split.get("excess_percent") is not None:
+                lines.append(f"- Excess: {_fmt(split.get('excess_percent'))}%")
             if split.get("error"):
                 lines.append(f"- Error: `{split.get('error')}`")
             lines.extend([
@@ -333,7 +404,7 @@ def append_to_run_report(run_dir: Path, baseline_report_path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("run_dir", type=Path, nargs="?", default=None)
-    parser.add_argument("--experiment", choices=("tiny", "small", "medium", "hard"), default="small")
+    parser.add_argument("--experiment", choices=("tiny", "small", "medium", "hard", "or3"), default="small")
     parser.add_argument("--random-seed", type=int, default=0)
     args = parser.parse_args()
 

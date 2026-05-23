@@ -4,6 +4,23 @@ Date: 2026-05-21
 
 Repository: `/Users/mendeza/Documents/2026_research_projects/funsearch`
 
+## OR3 Parity Update
+
+Status:
+
+- Local OR3 evaluation parity has now been reproduced in script form.
+- `best_fit` on OR3 evaluates to `212.0` average bins, matching the DeepMind notebook baseline.
+- `deepmind_or3_threshold` on OR3 evaluates to `207.45` average bins, matching the DeepMind notebook discovered heuristic.
+- The evaluator now reports the OR3 lower bound `201.2` and excess percentages.
+
+Current recommendation:
+
+- The next milestone is no longer OR3 parity.
+- The next milestone is the first local OR3 FunSearch run and comparison against:
+  - `seed_log_ratio`
+  - `best_fit`
+  - `deepmind_or3_threshold`
+
 ## Current State Summary
 
 The current MVP is a working local FunSearch-style bin-packing baseline built on top of the RayZhhh fork. It now has:

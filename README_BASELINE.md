@@ -143,6 +143,41 @@ This writes:
 ```text
 runs/<run_dir>/report.md
 ```
+
+## OR3 Baseline Parity
+
+Reproduce the Google DeepMind OR3 notebook baselines without using the notebook:
+
+```bash
+.venv/bin/python evaluate_heuristic_baselines.py --experiment or3
+```
+
+Expected OR3 reference points:
+
+- `best_fit`: average bins about `212.0`, score about `-212.0`
+- `deepmind_or3_threshold`: average bins about `207.45`, score about `-207.45`
+
+The command writes:
+
+```text
+heuristic_baselines.json
+heuristic_baselines.md
+```
+
+Do not run OR3 FunSearch experiments until this parity check passes. If `best_fit` is not approximately `212.0`, the local evaluator does not yet match the DeepMind notebook semantics.
+
+After OR3 parity passes, the first OR3 search command is:
+
+```bash
+FUNSEARCH_LLM_BACKEND=vllm \
+FUNSEARCH_LLM_BASE_URL=http://192.168.1.171:8000/v1 \
+FUNSEARCH_LLM_API_KEY=local-token \
+FUNSEARCH_LLM_MODEL=Qwen/Qwen3.6-35B-A3B-FP8 \
+FUNSEARCH_LLM_MODE=chat \
+FUNSEARCH_EXPERIMENT=or3 \
+FUNSEARCH_MAX_SAMPLES=50 \
+.venv/bin/python funsearch_bin_packing_local_llm.py
+```
 ## Train/Validation Discovery Check
 
 After a run completes, generate the standard report:
